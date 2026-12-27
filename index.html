@@ -785,18 +785,14 @@ body.is-playing .now-playing {
       playsinline: 1
     };
 
-    // Primeira fonte: usa a playlist[0] se for lista, senao o video.
-    var first = PLAYLISTS[0];
-    if (first && first.list) {
-      vars.listType = 'playlist';
-      vars.list = first.list;
-    }
+    // A 1a fonte NAO entra aqui: criar o player com videoId vazio + lista nos
+    // playerVars faz a API do YouTube lancar "Invalid video id" e nem iniciar.
+    // Carregamos a fonte no onReady (loadPlaylist/loadVideoById), que ja toca.
 
     try {
       player = new global.YT.Player('player', {
         width: '1920',
         height: '1080',
-        videoId: (first && first.video) ? first.video : undefined,
         playerVars: vars,
         events: {
           onReady: onPlayerReady,
@@ -818,12 +814,17 @@ body.is-playing .now-playing {
     ready = true;
     log('player pronto');
     try {
-      // Garante autoplay mesmo quando a TV ignora o playerVars.autoplay.
-      if (player && typeof player.playVideo === 'function') {
+      // Carrega a 1a fonte agora que o player esta pronto (loadPlaylist/loadVideoById ja tocam).
+      var first = PLAYLISTS[0];
+      if (first && first.list && player.loadPlaylist) {
+        player.loadPlaylist({ listType: 'playlist', list: first.list, index: 0 });
+      } else if (first && first.video && player.loadVideoById) {
+        player.loadVideoById(first.video);
+      } else if (player && typeof player.playVideo === 'function') {
         player.playVideo();
       }
     } catch (e) {
-      log('playVideo inicial falhou: ' + e);
+      log('carga inicial falhou: ' + e);
     }
     fire('onReady');
   }
