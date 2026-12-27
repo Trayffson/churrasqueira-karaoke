@@ -1,0 +1,1621 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <!-- Viewport fixo em Full HD, tela de TV 1920x1080 -->
+  <meta name="viewport" content="width=1920, height=1080, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Karaokê</title>
+  <!-- Estilos do app (liquid glass) -->
+  <style>
+/* =========================================================================
+   Karaokê - estilo "vidro líquido" (liquid glass), para TV LG LK571C
+   Chromium ~53 / webOS 4.0 - 1920x1080 - navegação por controle remoto.
+   Restrições: SEM grid, SEM gap em flex, SEM backdrop-filter.
+   Animações só com transform/opacity. Prefixos -webkit- em tudo.
+   ========================================================================= */
+
+/* ---------- Reset básico ---------- */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+}
+
+body {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  color: #fff;
+  /* Fundo: gradiente escuro de cima para baixo */
+  background: #0a0a0d;
+  background: -webkit-linear-gradient(top, #141019, #0a0a0d);
+  /* evita cursor/seleção atrapalhando na TV */
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: none;
+}
+
+/* Glow radial roxo no topo (camada fixa de fundo) */
+body::before {
+  content: "";
+  position: fixed;
+  top: -400px;
+  left: 50%;
+  margin-left: -700px;
+  width: 1400px;
+  height: 1000px;
+  background: -webkit-radial-gradient(center, ellipse,
+              rgba(124, 58, 237, 0.42), rgba(124, 58, 237, 0) 62%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ---------- Player (tela cheia, atrás de tudo) ---------- */
+#player {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1920px;
+  height: 1080px;
+  background: #000;
+  z-index: 1;
+}
+#player iframe {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* Camada escura por cima do player, só nas telas HOME/RESULTADOS */
+.scrim {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1920px;
+  height: 1080px;
+  background: rgba(8, 6, 12, 0.92);
+  z-index: 2;
+  opacity: 1;
+  -webkit-transition: opacity 260ms ease;
+  transition: opacity 260ms ease;
+}
+/* Quando está tocando, o scrim some para o vídeo aparecer */
+body.is-playing .scrim { opacity: 0; }
+
+/* ---------- Container do app ---------- */
+.app {
+  position: relative;
+  z-index: 3;
+  width: 1920px;
+  height: 1080px;
+}
+/* Quando toca, a UI de navegação (home/resultados) some */
+body.is-playing .app {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- Telas (views) ---------- */
+.view {
+  display: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1920px;
+  height: 1080px;
+  padding: 64px 80px;
+}
+.view.is-active { display: block; }
+
+/* =========================================================================
+   COMPONENTE GLASS (reaproveitado em cards, tiles, barras)
+   ========================================================================= */
+.glass {
+  position: relative;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.07);
+  border-radius: 26px;
+  /* realce interno + sombra externa, dando volume de vidro */
+  -webkit-box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.6),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.3),
+    0 10px 34px rgba(0, 0, 0, 0.4);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.6),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.3),
+    0 10px 34px rgba(0, 0, 0, 0.4);
+}
+/* Brilho especular no topo (vidro convexo) */
+.glass::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 58%;
+  border-radius: 26px 26px 50% 50% / 26px 26px 22px 22px;
+  background: -webkit-linear-gradient(top,
+              rgba(255, 255, 255, 0.34),
+              rgba(255, 255, 255, 0.07) 55%,
+              rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+/* Reflexo diagonal */
+.glass::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: -webkit-linear-gradient(300deg,
+              rgba(255, 255, 255, 0.26),
+              transparent 48%);
+  pointer-events: none;
+}
+
+/* =========================================================================
+   HOME
+   ========================================================================= */
+.home-head { margin-bottom: 40px; }
+.brand {
+  font-size: 58px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  text-shadow: 0 2px 18px rgba(124, 58, 237, 0.5);
+}
+.brand-sub {
+  font-size: 26px;
+  color: rgba(255, 255, 255, 0.65);
+  margin-top: 6px;
+}
+
+/* Barra de busca grande */
+.search-wrap { margin-bottom: 48px; }
+.search-box {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  width: 100%;
+  height: 96px;
+  padding: 0 34px;
+  border-radius: 28px;
+  -webkit-transition: -webkit-transform 160ms ease, box-shadow 160ms ease;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+.search-ico {
+  font-size: 36px;
+  margin-right: 22px;
+  opacity: 0.8;
+}
+.search-input {
+  -webkit-box-flex: 1;
+  -webkit-flex: 1;
+  flex: 1;
+  height: 100%;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  color: #fff;
+  font-size: 34px;
+  font-family: inherit;
+}
+.search-input::-webkit-input-placeholder { color: rgba(255,255,255,0.5); }
+
+/* Linhas de títulos */
+.row-title {
+  font-size: 30px;
+  font-weight: 700;
+  margin: 0 0 20px 4px;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* Linha horizontal de tiles */
+.tile-row {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-wrap: wrap;
+  flex-wrap: wrap;
+  margin-bottom: 40px;
+}
+
+/* Tile glass (gênero / playlist) */
+.tile {
+  width: 300px;
+  height: 168px;
+  margin: 0 28px 28px 0;
+  border-radius: 24px;
+  cursor: pointer;
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-orient: vertical;
+  -webkit-box-direction: normal;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  -webkit-box-pack: end;
+  -webkit-justify-content: flex-end;
+  justify-content: flex-end;
+  padding: 24px;
+  -webkit-transition: -webkit-transform 160ms ease, box-shadow 160ms ease;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+.tile-label {
+  position: relative;
+  z-index: 2;
+  font-size: 28px;
+  font-weight: 700;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+.tile-kind {
+  position: relative;
+  z-index: 2;
+  font-size: 19px;
+  color: rgba(255, 255, 255, 0.6);
+  margin-top: 4px;
+}
+/* cor de accent suave no fundo do tile */
+.tile.is-genre  { background: rgba(124, 58, 237, 0.16); }
+.tile.is-list   { background: rgba(124, 58, 237, 0.10); }
+
+/* =========================================================================
+   FOCO (sempre visível) - escala + anel branco forte
+   ========================================================================= */
+.is-focused {
+  -webkit-transform: scale(1.08) translateY(-8px);
+  transform: scale(1.08) translateY(-8px);
+  z-index: 10;
+  -webkit-box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.6),
+    inset 0 0 0 3px rgba(255, 255, 255, 0.9),
+    0 18px 48px rgba(0, 0, 0, 0.55);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.6),
+    inset 0 0 0 3px rgba(255, 255, 255, 0.9),
+    0 18px 48px rgba(0, 0, 0, 0.55);
+}
+/* Busca em foco: anel roxo */
+.search-box.is-focused {
+  -webkit-transform: none;
+  transform: none;
+  -webkit-box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.6),
+    inset 0 0 0 3px rgba(124, 58, 237, 0.95),
+    0 14px 40px rgba(124, 58, 237, 0.35);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.6),
+    inset 0 0 0 3px rgba(124, 58, 237, 0.95),
+    0 14px 40px rgba(124, 58, 237, 0.35);
+}
+
+/* =========================================================================
+   RESULTADOS
+   ========================================================================= */
+.results-head {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  margin-bottom: 34px;
+}
+.results-title {
+  font-size: 40px;
+  font-weight: 700;
+  margin-left: 28px;
+}
+.btn-ghost {
+  background: rgba(255, 255, 255, 0.08);
+  border: 0;
+  color: #fff;
+  font-size: 24px;
+  font-family: inherit;
+  padding: 14px 26px;
+  border-radius: 18px;
+  cursor: pointer;
+  -webkit-transition: -webkit-transform 160ms ease, box-shadow 160ms ease;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+.btn-ghost.is-focused {
+  -webkit-transform: scale(1.06);
+  transform: scale(1.06);
+  -webkit-box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.9);
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.9);
+}
+
+/* Aviso (sem chave etc.) */
+.notice {
+  padding: 26px 32px;
+  border-radius: 20px;
+  font-size: 26px;
+  line-height: 1.4;
+  margin-bottom: 30px;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+/* Grade de resultados (flex com wrap; SEM grid) */
+.results-grid {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-wrap: wrap;
+  flex-wrap: wrap;
+  height: 820px;
+  overflow: hidden;
+}
+
+/* Card de resultado */
+.rcard {
+  width: 408px;
+  margin: 0 28px 28px 0;
+  border-radius: 22px;
+  cursor: pointer;
+  overflow: hidden;
+  -webkit-transition: -webkit-transform 160ms ease, box-shadow 160ms ease;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+  background: rgba(255, 255, 255, 0.06);
+}
+.rcard-thumb {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 230px;
+  background: #1a1420 -webkit-linear-gradient(top, #241a30, #120d19);
+  background-size: cover;
+  background-position: center;
+}
+.rcard-body {
+  position: relative;
+  z-index: 2;
+  padding: 18px 20px 22px;
+}
+.rcard-title {
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.25;
+  /* 2 linhas no máximo */
+  max-height: 64px;
+  overflow: hidden;
+}
+.rcard-channel {
+  font-size: 20px;
+  color: rgba(255, 255, 255, 0.6);
+  margin-top: 8px;
+}
+.rcard-add {
+  display: inline-block;
+  margin-top: 14px;
+  font-size: 20px;
+  color: #c4a8ff;
+}
+
+/* Carregando / vazio */
+.loading, .queue-empty {
+  font-size: 28px;
+  color: rgba(255, 255, 255, 0.65);
+  padding: 30px 4px;
+}
+
+/* =========================================================================
+   TOCANDO (now playing)
+   ========================================================================= */
+.now-playing {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1920px;
+  height: 1080px;
+  z-index: 5;
+  display: none;
+  pointer-events: none;
+}
+/* aparece só quando está tocando */
+body.is-playing .now-playing {
+  display: block;
+  pointer-events: none;
+}
+
+/* Painel lateral da fila */
+.queue-panel {
+  position: absolute;
+  top: 48px;
+  right: 48px;
+  width: 460px;
+  max-height: 720px;
+  overflow: hidden;
+  padding: 28px 26px;
+  border-radius: 28px;
+  pointer-events: auto;
+  opacity: 0;
+  -webkit-transform: translateX(40px);
+  transform: translateX(40px);
+  -webkit-transition: opacity 240ms ease, -webkit-transform 240ms ease;
+  transition: opacity 240ms ease, transform 240ms ease;
+}
+.queue-panel.is-open {
+  opacity: 1;
+  -webkit-transform: translateX(0);
+  transform: translateX(0);
+}
+.queue-title {
+  position: relative;
+  z-index: 2;
+  font-size: 30px;
+  font-weight: 700;
+  margin-bottom: 18px;
+}
+.queue-list { position: relative; z-index: 2; }
+.qitem {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  padding: 14px 12px;
+  border-radius: 14px;
+  margin-bottom: 8px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.qitem-idx {
+  font-size: 24px;
+  font-weight: 700;
+  color: #c4a8ff;
+  width: 42px;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+}
+.qitem-title {
+  font-size: 23px;
+  line-height: 1.25;
+  max-height: 58px;
+  overflow: hidden;
+}
+.queue-empty { position: relative; z-index: 2; }
+
+/* Barra inferior de controles */
+.np-bar {
+  position: absolute;
+  left: 48px;
+  right: 48px;
+  bottom: 48px;
+  height: 128px;
+  padding: 0 40px;
+  border-radius: 30px;
+  pointer-events: auto;
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-box-pack: justify;
+  -webkit-justify-content: space-between;
+  justify-content: space-between;
+  opacity: 0;
+  -webkit-transform: translateY(40px);
+  transform: translateY(40px);
+  -webkit-transition: opacity 240ms ease, -webkit-transform 240ms ease;
+  transition: opacity 240ms ease, transform 240ms ease;
+}
+.np-bar.is-visible {
+  opacity: 1;
+  -webkit-transform: translateY(0);
+  transform: translateY(0);
+}
+.np-info {
+  position: relative;
+  z-index: 2;
+  max-width: 640px;
+  overflow: hidden;
+}
+.np-title {
+  display: block;
+  font-size: 30px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.np-channel {
+  display: block;
+  font-size: 22px;
+  color: rgba(255, 255, 255, 0.6);
+  margin-top: 4px;
+}
+.np-controls {
+  position: relative;
+  z-index: 2;
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+}
+.np-btn {
+  background: rgba(255, 255, 255, 0.10);
+  border: 0;
+  color: #fff;
+  font-family: inherit;
+  font-size: 34px;
+  width: 78px;
+  height: 78px;
+  margin-left: 18px;
+  border-radius: 20px;
+  cursor: pointer;
+  -webkit-transition: -webkit-transform 140ms ease, box-shadow 140ms ease;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+.np-btn-main { background: rgba(124, 58, 237, 0.55); }
+.np-btn-wide {
+  width: auto;
+  padding: 0 30px;
+  font-size: 24px;
+  font-weight: 700;
+}
+.np-btn.is-focused {
+  -webkit-transform: scale(1.1) translateY(-6px);
+  transform: scale(1.1) translateY(-6px);
+  -webkit-box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.95);
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.95);
+}
+
+</style>
+</head>
+<body>
+
+  <!-- Player do YouTube em tela cheia, ATRAS da interface. Preenchido pelo backend (js/yt.js) -->
+  <div id="player"></div>
+
+  <!-- Camada escura por cima do player, para a UI das telas HOME/RESULTADOS ficar legivel -->
+  <div id="scrim" class="scrim"></div>
+
+  <!-- ============ APP (todas as telas vivem aqui; troca por classe .is-active) ============ -->
+  <div id="app" class="app">
+
+    <!-- ===================== TELA 1: HOME ===================== -->
+    <section id="view-home" class="view is-active" data-view="home">
+      <header class="home-head">
+        <h1 class="brand">Karaokê</h1>
+        <p class="brand-sub">Escolha uma música e mande ver</p>
+      </header>
+
+      <!-- Barra de busca grande. Ao focar, abre o teclado da TV -->
+      <div class="search-wrap">
+        <div id="search-box" class="search-box glass" tabindex="0" data-focusable="1" role="search">
+          <span class="search-ico" aria-hidden="true">&#128269;</span>
+          <input id="search-input" class="search-input" type="text"
+                 placeholder="Buscar artista ou música&hellip;"
+                 autocomplete="off" autocorrect="off" spellcheck="false">
+        </div>
+      </div>
+
+      <!-- Atalhos de genero -->
+      <h2 class="row-title">Gêneros</h2>
+      <div id="genre-row" class="tile-row" role="list">
+        <!-- preenchido por ui.js -->
+      </div>
+
+      <!-- Playlists fixas vindas do backend (KB.PLAYLISTS) -->
+      <h2 class="row-title">Playlists</h2>
+      <div id="playlist-row" class="tile-row" role="list">
+        <!-- preenchido por ui.js -->
+      </div>
+    </section>
+
+    <!-- ===================== TELA 2: RESULTADOS ===================== -->
+    <section id="view-results" class="view" data-view="results">
+      <header class="results-head">
+        <button id="results-back" class="btn-ghost" data-focusable="1" tabindex="0">&#8592; Voltar</button>
+        <h2 id="results-title" class="results-title">Resultados</h2>
+      </header>
+
+      <!-- Aviso amigavel (ex.: sem chave do YouTube) -->
+      <div id="results-notice" class="notice glass" hidden></div>
+
+      <!-- Grade de resultados -->
+      <div id="results-grid" class="results-grid" role="list">
+        <!-- preenchido por ui.js -->
+      </div>
+
+      <!-- Estado de carregando -->
+      <div id="results-loading" class="loading" hidden>Buscando&hellip;</div>
+    </section>
+
+  </div><!-- /#app -->
+
+  <!-- ===================== TELA 3: TOCANDO (now playing) ===================== -->
+  <!-- Fica por cima do player; a UI principal (#app) some quando esta tocando -->
+  <div id="now-playing" class="now-playing" data-view="playing">
+
+    <!-- Painel lateral com a fila (proximas) -->
+    <aside id="queue-panel" class="queue-panel glass">
+      <h3 class="queue-title">Fila</h3>
+      <div id="queue-list" class="queue-list" role="list">
+        <!-- preenchido por ui.js -->
+      </div>
+      <p id="queue-empty" class="queue-empty">A fila está vazia</p>
+    </aside>
+
+    <!-- Barra inferior de controles (aparece/some) -->
+    <div id="np-bar" class="np-bar glass">
+      <div class="np-info">
+        <span id="np-title" class="np-title">&mdash;</span>
+        <span id="np-channel" class="np-channel"></span>
+      </div>
+      <div class="np-controls">
+        <button id="np-prev"  class="np-btn" data-focusable="1" tabindex="0" title="Anterior">&#9198;</button>
+        <button id="np-toggle" class="np-btn np-btn-main" data-focusable="1" tabindex="0" title="Play/Pause">&#9208;</button>
+        <button id="np-next"  class="np-btn" data-focusable="1" tabindex="0" title="Próxima">&#9197;</button>
+        <button id="np-queue" class="np-btn np-btn-wide" data-focusable="1" tabindex="0">Fila</button>
+        <button id="np-search" class="np-btn np-btn-wide" data-focusable="1" tabindex="0">Buscar</button>
+      </div>
+    </div>
+  </div><!-- /#now-playing -->
+
+  <!-- Backend (NAO criar aqui; apenas referenciar) -->
+  <script>
+/**
+ * yt.js - Modulo de backend do app de Karaoke para TV LG LK571C (webOS 4.0)
+ * Engine Chromium ~53: SEM async/await, SEM optional chaining (?.) nem nullish (??).
+ * Player EMBUTIDO via YouTube IFrame Player API (nunca abre o app nativo do YouTube).
+ *
+ * Expoe o objeto global window.KaraokeBackend (apelido KB) com o contrato que a
+ * interface (frontend) consome. NAO contem UI.
+ */
+(function (global) {
+  'use strict';
+
+  // ---------------------------------------------------------------------------
+  // Configuracao
+  // ---------------------------------------------------------------------------
+
+  // Playlists/videos padrao fornecidos pelo usuario.
+  var PLAYLISTS = [
+    { label: 'Playlist 1', list: 'PL-7NkxlnsDlWQuUmlNvVgjZVngpGoUal1' },
+    { label: 'Playlist 2', list: 'PLXAMZ30orZ2x49Fs24r6MOx0O_aNQZ3Wt' },
+    { label: 'Mix', video: 'RQC7JL4a6fc' }
+  ];
+
+  // CHAVE da YouTube Data API v3. Deixe entre aspas aqui para editar facil.
+  // Enquanto estiver vazia, KB.search() retorna erro 'no_key' e a busca fica off.
+  var API_KEY = '';
+
+  // ---------------------------------------------------------------------------
+  // Estado interno
+  // ---------------------------------------------------------------------------
+
+  var player = null;          // instancia do YT.Player
+  var ready = false;          // true quando o player disparou onReady
+  var apiLoading = false;     // evita carregar o iframe_api duas vezes
+  var queue = [];             // fila de itens {videoId, title, channel, thumb}
+  var callbacks = {};         // callbacks passados em KB.init(opts)
+  var playingSingle = false;  // true quando tocamos um videoId avulso (nao playlist)
+
+  // ---------------------------------------------------------------------------
+  // Helpers
+  // ---------------------------------------------------------------------------
+
+  // Chama um callback do usuario com seguranca (ele pode nao existir).
+  function fire(name, arg) {
+    try {
+      if (callbacks && typeof callbacks[name] === 'function') {
+        callbacks[name](arg);
+      }
+    } catch (e) {
+      // Nunca deixa um erro da UI derrubar o backend.
+      log('callback ' + name + ' falhou: ' + e);
+    }
+  }
+
+  function log(msg) {
+    try { console.log('[KaraokeBackend] ' + msg); } catch (e) {}
+  }
+
+  // Garante que exista o <div id="player"> em tela cheia (1920x1080).
+  function ensurePlayerDiv() {
+    var div = document.getElementById('player');
+    if (!div) {
+      div = document.createElement('div');
+      div.id = 'player';
+      document.body.appendChild(div);
+    }
+    // Forca ocupar a tela toda. A UI pode sobrepor outros elementos por cima.
+    div.style.position = 'fixed';
+    div.style.top = '0';
+    div.style.left = '0';
+    div.style.width = '1920px';
+    div.style.height = '1080px';
+    div.style.zIndex = '0';
+    return div;
+  }
+
+  // Carrega o script da IFrame API uma unica vez e registra o callback global.
+  function loadIframeApi() {
+    if (apiLoading) { return; }
+    apiLoading = true;
+
+    // Se o YT ja estiver disponivel (script carregado antes), cria direto.
+    if (global.YT && global.YT.Player) {
+      createPlayer();
+      return;
+    }
+
+    // Callback global que a IFrame API chama quando termina de carregar.
+    global.onYouTubeIframeAPIReady = function () {
+      createPlayer();
+    };
+
+    var tag = document.createElement('script');
+    tag.src = 'https://www.youtube.com/iframe_api';
+    tag.onerror = function () {
+      log('falha ao carregar iframe_api (rede da TV?)');
+      fire('onError', 'api_load_failed');
+    };
+    var first = document.getElementsByTagName('script')[0];
+    if (first && first.parentNode) {
+      first.parentNode.insertBefore(tag, first);
+    } else {
+      document.head.appendChild(tag);
+    }
+  }
+
+  // Cria a instancia do YT.Player dentro do div#player, ja com a 1a fonte.
+  function createPlayer() {
+    ensurePlayerDiv();
+
+    // Parametros do player: autoplay, sem controles nativos pesados, tela cheia.
+    var vars = {
+      autoplay: 1,
+      controls: 0,       // a UI desenha os proprios controles
+      rel: 0,            // nao sugere videos de outros canais ao fim
+      modestbranding: 1,
+      fs: 0,
+      iv_load_policy: 3, // sem anotacoes
+      playsinline: 1
+    };
+
+    // Primeira fonte: usa a playlist[0] se for lista, senao o video.
+    var first = PLAYLISTS[0];
+    if (first && first.list) {
+      vars.listType = 'playlist';
+      vars.list = first.list;
+    }
+
+    try {
+      player = new global.YT.Player('player', {
+        width: '1920',
+        height: '1080',
+        videoId: (first && first.video) ? first.video : undefined,
+        playerVars: vars,
+        events: {
+          onReady: onPlayerReady,
+          onStateChange: onPlayerStateChange,
+          onError: onPlayerError
+        }
+      });
+    } catch (e) {
+      log('erro ao criar YT.Player: ' + e);
+      fire('onError', 'player_create_failed');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Eventos do player
+  // ---------------------------------------------------------------------------
+
+  function onPlayerReady() {
+    ready = true;
+    log('player pronto');
+    try {
+      // Garante autoplay mesmo quando a TV ignora o playerVars.autoplay.
+      if (player && typeof player.playVideo === 'function') {
+        player.playVideo();
+      }
+    } catch (e) {
+      log('playVideo inicial falhou: ' + e);
+    }
+    fire('onReady');
+  }
+
+  // Fundo do app = capa (thumbnail) do video atual, com escurecido por cima
+  // para a interface continuar legivel (a engine nao tem backdrop-filter, entao
+  // usamos a capa em baixa resolucao esticada, que ja fica suave).
+  function setCover(videoId) {
+    if (!videoId) { return; }
+    try {
+      var url = 'https://img.youtube.com/vi/' + videoId + '/hqdefault.jpg';
+      var layer = 'linear-gradient(rgba(12,10,18,0.68), rgba(10,10,13,0.90)), url(' + url + ')';
+      var sc = document.getElementById('scrim');
+      if (sc) {
+        sc.style.backgroundImage = layer;
+        sc.style.backgroundSize = 'cover';
+        sc.style.backgroundPosition = 'center';
+      }
+    } catch (e) {}
+  }
+
+  function onPlayerStateChange(ev) {
+    // ev.data: -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued
+    var state = ev && typeof ev.data !== 'undefined' ? ev.data : -1;
+    fire('onStateChange', state);
+
+    if (state === 1 || state === 5) { // PLAYING ou CUED: atualiza a capa de fundo
+      try {
+        var vd = player && player.getVideoData ? player.getVideoData() : null;
+        if (vd && vd.video_id) { setCover(vd.video_id); }
+      } catch (e) {}
+    }
+
+    if (state === 0) { // ENDED
+      fire('onEnded');
+      advance(); // toca o proximo da fila, se houver
+    }
+  }
+
+  function onPlayerError(ev) {
+    // 2 param invalido, 5 erro HTML5, 100 removido/privado,
+    // 101/150 embed bloqueado pelo dono do video.
+    var code = ev && typeof ev.data !== 'undefined' ? ev.data : -1;
+    log('erro do player: ' + code);
+    fire('onError', code);
+
+    // Em qualquer erro que impeca tocar, pula pro proximo automaticamente.
+    advance();
+  }
+
+  // Toca o proximo item da fila; se a fila estiver vazia e estivermos numa
+  // playlist, deixa a propria playlist seguir (nextVideo).
+  function advance() {
+    if (queue.length > 0) {
+      var item = queue.shift();
+      KB.play(item.videoId);
+      return;
+    }
+    // Sem fila: se estava tocando video avulso, nao ha o que avancar.
+    if (!playingSingle) {
+      try {
+        if (player && typeof player.nextVideo === 'function') {
+          player.nextVideo();
+        }
+      } catch (e) {
+        log('nextVideo falhou: ' + e);
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // API publica (contrato com o frontend)
+  // ---------------------------------------------------------------------------
+
+  var KB = {
+    PLAYLISTS: PLAYLISTS,
+    API_KEY: API_KEY,
+
+    // Inicializa o backend e o player embutido.
+    // opts: { onReady, onStateChange(state), onError(code), onEnded }
+    init: function (opts) {
+      callbacks = opts || {};
+      // Mantem KB.API_KEY editavel em runtime (constante do topo e o default).
+      if (typeof KB.API_KEY === 'string') { API_KEY = KB.API_KEY; }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', loadIframeApi);
+      } else {
+        loadIframeApi();
+      }
+    },
+
+    // Busca na YouTube Data API v3. Sempre acrescenta ' karaoke' a query e
+    // restringe a videos embutiveis (videoEmbeddable=true) -> CRITICO p/ tocar.
+    // cb(err, items) com item = {videoId, title, channel, thumb}
+    search: function (query, cb) {
+      var key = (typeof KB.API_KEY === 'string' && KB.API_KEY) ? KB.API_KEY : API_KEY;
+      if (!key) {
+        cb(new Error('no_key'));
+        return;
+      }
+      var q = encodeURIComponent((query || '') + ' karaoke');
+      var url = 'https://www.googleapis.com/youtube/v3/search' +
+        '?part=snippet' +
+        '&type=video' +
+        '&videoEmbeddable=true' +
+        '&maxResults=24' +
+        '&q=' + q +
+        '&key=' + encodeURIComponent(key);
+
+      fetch(url)
+        .then(function (resp) {
+          if (!resp.ok) {
+            throw new Error('http_' + resp.status);
+          }
+          return resp.json();
+        })
+        .then(function (data) {
+          var items = [];
+          var arr = (data && data.items) ? data.items : [];
+          for (var i = 0; i < arr.length; i++) {
+            var it = arr[i];
+            var id = (it && it.id && it.id.videoId) ? it.id.videoId : '';
+            if (!id) { continue; }
+            var sn = it.snippet || {};
+            var thumb = '';
+            if (sn.thumbnails) {
+              // Prefere qualidade media; cai para default se faltar.
+              if (sn.thumbnails.medium && sn.thumbnails.medium.url) {
+                thumb = sn.thumbnails.medium.url;
+              } else if (sn.thumbnails.default && sn.thumbnails.default.url) {
+                thumb = sn.thumbnails.default.url;
+              }
+            }
+            items.push({
+              videoId: id,
+              title: sn.title || '',
+              channel: sn.channelTitle || '',
+              thumb: thumb
+            });
+          }
+          cb(null, items);
+        })
+        .catch(function (err) {
+          cb(err);
+        });
+    },
+
+    // Toca um videoId avulso (sai do modo playlist).
+    play: function (videoId) {
+      if (!videoId) { return; }
+      playingSingle = true;
+      try {
+        if (player && typeof player.loadVideoById === 'function') {
+          player.loadVideoById(videoId);
+        }
+      } catch (e) {
+        log('play falhou: ' + e);
+        fire('onError', 'play_failed');
+      }
+    },
+
+    // Toca uma playlist pelo seu ID (PL...).
+    playPlaylist: function (listId) {
+      if (!listId) { return; }
+      playingSingle = false;
+      try {
+        if (player && typeof player.loadPlaylist === 'function') {
+          player.loadPlaylist({ listType: 'playlist', list: listId, index: 0 });
+        }
+      } catch (e) {
+        log('playPlaylist falhou: ' + e);
+        fire('onError', 'playlist_failed');
+      }
+    },
+
+    // Toca KB.PLAYLISTS[index] (lista ou video, conforme a entrada).
+    playlistSource: function (index) {
+      var src = PLAYLISTS[index];
+      if (!src) { return; }
+      if (src.list) {
+        KB.playPlaylist(src.list);
+      } else if (src.video) {
+        KB.play(src.video);
+      }
+    },
+
+    // ---- Fila ----------------------------------------------------------------
+    queueAdd: function (item) {
+      if (item && item.videoId) { queue.push(item); }
+      return queue.length;
+    },
+    queueList: function () {
+      return queue.slice(); // copia, para a UI nao mutar a interna
+    },
+    queueClear: function () {
+      queue = [];
+    },
+
+    // ---- Controles -----------------------------------------------------------
+    pause: function () {
+      try { if (player && player.pauseVideo) { player.pauseVideo(); } }
+      catch (e) { log('pause falhou: ' + e); }
+    },
+    resume: function () {
+      try { if (player && player.playVideo) { player.playVideo(); } }
+      catch (e) { log('resume falhou: ' + e); }
+    },
+    toggle: function () {
+      if (KB.isPlaying()) { KB.pause(); } else { KB.resume(); }
+    },
+    next: function () {
+      // Prioriza a fila; se vazia, pula na playlist.
+      if (queue.length > 0) {
+        var item = queue.shift();
+        KB.play(item.videoId);
+        return;
+      }
+      try { if (player && player.nextVideo) { player.nextVideo(); } }
+      catch (e) { log('next falhou: ' + e); }
+    },
+    prev: function () {
+      try { if (player && player.previousVideo) { player.previousVideo(); } }
+      catch (e) { log('prev falhou: ' + e); }
+    },
+    isPlaying: function () {
+      try {
+        // YT.PlayerState.PLAYING === 1
+        return !!player && typeof player.getPlayerState === 'function' &&
+          player.getPlayerState() === 1;
+      } catch (e) {
+        return false;
+      }
+    }
+  };
+
+  global.KaraokeBackend = KB;
+  global.KB = KB; // apelido curto para a UI
+
+})(window);
+
+</script>
+  <!-- Interface -->
+  <script>
+/* =========================================================================
+   Karaokê - ui.js  (INTERFACE)
+   Consome window.KaraokeBackend (KB). NAO implementa YouTube aqui.
+   Navegação 100% por controle remoto. Chromium ~53:
+   sem async/await, sem optional chaining, sem nullish. Arrow/let/const/Promise OK.
+   ========================================================================= */
+(function () {
+  'use strict';
+
+  /* ---------- Teclas do controle remoto ---------- */
+  var KEY = {
+    LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40,
+    OK: 13,
+    BACK: 461, ESC: 27, BACKSPACE: 8,
+    PLAYPAUSE: 415, MEDIA_PLAY: 415, MEDIA_PAUSE: 19,
+    MEDIA_NEXT: 425, MEDIA_PREV: 424
+  };
+
+  /* ---------- Estado da UI ---------- */
+  var state = {
+    view: 'home',          // home | results | playing
+    focus: null,           // elemento com foco atual
+    barTimer: null,        // timer p/ esconder a barra do player
+    queueOpen: false,
+    lastResultsFocusId: 0  // p/ voltar ao foco anterior (opcional)
+  };
+
+  /* ---------- Atalhos de DOM ---------- */
+  var $ = function (id) { return document.getElementById(id); };
+  var qsa = function (sel, root) {
+    return Array.prototype.slice.call((root || document).querySelectorAll(sel));
+  };
+
+  var el = {}; // cache de elementos preenchido no init
+
+  /* =========================================================================
+     NAVEGAÇÃO ESPACIAL (geométrica): acha o focável mais próximo na direção.
+     Funciona bem em grades sem precisar de índices fixos.
+     ========================================================================= */
+
+  // Retorna os elementos focáveis VISÍVEIS do contexto atual.
+  var getFocusables = function () {
+    var scope;
+    if (state.view === 'playing') {
+      // na tela tocando, foco fica nos controles (e na fila se aberta)
+      scope = el.nowPlaying;
+    } else if (state.view === 'results') {
+      scope = $('view-results');
+    } else {
+      scope = $('view-home');
+    }
+    var all = qsa('[data-focusable="1"]', scope);
+    return all.filter(function (node) {
+      // ignora escondidos
+      if (node.offsetParent === null && node !== document.body) {
+        // offsetParent null = display:none em algum ancestral
+        var r = node.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) { return false; }
+      }
+      return true;
+    });
+  };
+
+  var centerOf = function (node) {
+    var r = node.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r };
+  };
+
+  // Move o foco na direção dada (dx,dy): procura o candidato mais próximo.
+  var moveFocus = function (dx, dy) {
+    var items = getFocusables();
+    if (items.length === 0) { return; }
+    if (!state.focus || items.indexOf(state.focus) === -1) {
+      setFocus(items[0]);
+      return;
+    }
+    var from = centerOf(state.focus);
+    var best = null;
+    var bestScore = Infinity;
+
+    items.forEach(function (node) {
+      if (node === state.focus) { return; }
+      var c = centerOf(node);
+      var ox = c.x - from.x;
+      var oy = c.y - from.y;
+      // precisa estar na direção pedida
+      var inDir = (dx === 1 && ox > 8) || (dx === -1 && ox < -8) ||
+                  (dy === 1 && oy > 8) || (dy === -1 && oy < -8);
+      if (!inDir) { return; }
+      // distância na direção principal + penalidade pelo desvio lateral
+      var primary = (dx !== 0) ? Math.abs(ox) : Math.abs(oy);
+      var cross = (dx !== 0) ? Math.abs(oy) : Math.abs(ox);
+      var score = primary + cross * 2.2;
+      if (score < bestScore) { bestScore = score; best = node; }
+    });
+
+    if (best) { setFocus(best); }
+  };
+
+  // Aplica foco visual + scroll até ficar visível.
+  var setFocus = function (node) {
+    if (!node) { return; }
+    if (state.focus && state.focus !== node) {
+      state.focus.classList.remove('is-focused');
+    }
+    state.focus = node;
+    node.classList.add('is-focused');
+
+    // Se for a busca, foca o input de verdade (abre teclado da TV).
+    if (node === el.searchBox) {
+      try { el.searchInput.focus(); } catch (e) {}
+    } else {
+      // tira o foco do input se saiu da busca
+      try { el.searchInput.blur(); } catch (e2) {}
+      try { node.focus(); } catch (e3) {}
+    }
+    // garante visibilidade dentro de containers roláveis
+    if (node.scrollIntoView) {
+      try { node.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e4) {}
+    }
+  };
+
+  // Garante que haja SEMPRE um foco visível na tela atual.
+  var ensureFocus = function () {
+    var items = getFocusables();
+    if (items.length === 0) { return; }
+    if (!state.focus || items.indexOf(state.focus) === -1) {
+      setFocus(items[0]);
+    }
+  };
+
+  /* =========================================================================
+     TROCA DE TELAS
+     ========================================================================= */
+  var showView = function (name) {
+    state.view = name;
+    // alterna as sections .view (home/results)
+    qsa('.view').forEach(function (v) {
+      if (v.getAttribute('data-view') === name) { v.classList.add('is-active'); }
+      else { v.classList.remove('is-active'); }
+    });
+    // tocando é controlado pela classe no body
+    if (name === 'playing') {
+      document.body.classList.add('is-playing');
+      showBar(); // mostra a barra ao entrar
+    } else {
+      document.body.classList.remove('is-playing');
+    }
+    state.focus = null;
+    ensureFocus();
+  };
+
+  /* =========================================================================
+     HOME - montagem de gêneros e playlists
+     ========================================================================= */
+  var GENRES = [
+    { label: 'Sertanejo',     query: 'sertanejo karaoke' },
+    { label: 'Pagode',        query: 'pagode karaoke' },
+    { label: 'Pop',           query: 'pop karaoke' },
+    { label: 'Internacional', query: 'internacional karaoke' }
+  ];
+
+  var buildHome = function () {
+    // Gêneros
+    var grow = el.genreRow;
+    grow.innerHTML = '';
+    GENRES.forEach(function (g) {
+      var t = document.createElement('div');
+      t.className = 'tile is-genre glass';
+      t.setAttribute('data-focusable', '1');
+      t.setAttribute('tabindex', '0');
+      t.setAttribute('role', 'listitem');
+      t.innerHTML = '<span class="tile-label">' + esc(g.label) + '</span>' +
+                    '<span class="tile-kind">Gênero</span>';
+      t.addEventListener('click', function () { runSearch(g.query, g.label); });
+      grow.appendChild(t);
+    });
+
+    // Playlists fixas do backend
+    var prow = el.playlistRow;
+    prow.innerHTML = '';
+    var lists = (window.KaraokeBackend && KaraokeBackend.PLAYLISTS) ? KaraokeBackend.PLAYLISTS : [];
+    if (!lists.length) {
+      prow.innerHTML = '<p class="loading">Nenhuma playlist disponível</p>';
+      return;
+    }
+    lists.forEach(function (pl, idx) {
+      var t = document.createElement('div');
+      t.className = 'tile is-list glass';
+      t.setAttribute('data-focusable', '1');
+      t.setAttribute('tabindex', '0');
+      t.setAttribute('role', 'listitem');
+      t.innerHTML = '<span class="tile-label">' + esc(pl.label || ('Playlist ' + (idx + 1))) + '</span>' +
+                    '<span class="tile-kind">Playlist</span>';
+      t.addEventListener('click', function () { playPlaylist(idx); });
+      prow.appendChild(t);
+    });
+  };
+
+  /* =========================================================================
+     BUSCA + RESULTADOS
+     ========================================================================= */
+  var runSearch = function (query, title) {
+    if (!query) { return; }
+    showView('results');
+    el.resultsTitle.textContent = title || ('Resultados: ' + query);
+    el.resultsNotice.hidden = true;
+    el.resultsGrid.innerHTML = '';
+    el.resultsLoading.hidden = false;
+
+    if (!window.KaraokeBackend || !KaraokeBackend.search) {
+      el.resultsLoading.hidden = true;
+      showNotice('Busca indisponível no momento.');
+      return;
+    }
+
+    KaraokeBackend.search(query, function (err, items) {
+      el.resultsLoading.hidden = true;
+      if (err) {
+        if (err === 'no_key' || (err && err.code === 'no_key')) {
+          showNotice('Busca por artista precisa de uma chave do YouTube (peça pro Claude ativar). As playlists prontas na tela inicial continuam funcionando.');
+        } else {
+          showNotice('Não consegui buscar agora. Tente novamente ou use uma playlist.');
+        }
+        return;
+      }
+      renderResults(items || []);
+    });
+  };
+
+  var renderResults = function (items) {
+    var grid = el.resultsGrid;
+    grid.innerHTML = '';
+    if (!items.length) {
+      showNotice('Nenhum resultado encontrado.');
+      return;
+    }
+    el.resultsNotice.hidden = true;
+    items.forEach(function (item) {
+      var card = document.createElement('div');
+      card.className = 'rcard glass';
+      card.setAttribute('data-focusable', '1');
+      card.setAttribute('tabindex', '0');
+      card.setAttribute('role', 'listitem');
+
+      var thumbStyle = item.thumb ? (' style="background-image:url(\'' + encodeURI(item.thumb) + '\')"') : '';
+      card.innerHTML =
+        '<div class="rcard-thumb"' + thumbStyle + '></div>' +
+        '<div class="rcard-body">' +
+          '<div class="rcard-title">' + esc(item.title || 'Sem título') + '</div>' +
+          '<div class="rcard-channel">' + esc(item.channel || '') + '</div>' +
+          '<div class="rcard-add">OK: tocar&nbsp;&nbsp;&middot;&nbsp;&nbsp;&#9654; adicionar à fila</div>' +
+        '</div>';
+
+      // OK/clique = tocar
+      card.addEventListener('click', function () { playItem(item); });
+      // guarda o item no elemento p/ a tecla de adicionar à fila
+      card._kItem = item;
+      grid.appendChild(card);
+    });
+    state.focus = null;
+    ensureFocus();
+  };
+
+  var showNotice = function (msg) {
+    el.resultsNotice.textContent = msg;
+    el.resultsNotice.hidden = false;
+  };
+
+  /* =========================================================================
+     TOCAR / FILA
+     ========================================================================= */
+  var playItem = function (item) {
+    if (!window.KaraokeBackend || !KaraokeBackend.play) { return; }
+    KaraokeBackend.play(item.videoId);
+    setNowPlayingInfo(item);
+    showView('playing');
+  };
+
+  var playPlaylist = function (idx) {
+    if (!window.KaraokeBackend || !KaraokeBackend.playlistSource) { return; }
+    KaraokeBackend.playlistSource(idx);
+    var lists = KaraokeBackend.PLAYLISTS || [];
+    var lbl = (lists[idx] && lists[idx].label) ? lists[idx].label : 'Playlist';
+    setNowPlayingInfo({ title: lbl, channel: 'Playlist' });
+    showView('playing');
+  };
+
+  var queueAdd = function (item) {
+    if (!window.KaraokeBackend || !KaraokeBackend.queueAdd) { return; }
+    KaraokeBackend.queueAdd(item);
+    flashNotice('Adicionado à fila: ' + (item.title || ''));
+    refreshQueue();
+  };
+
+  // aviso rápido reaproveitando a área de notice
+  var flashNotice = function (msg) {
+    if (state.view !== 'results') { return; }
+    showNotice(msg);
+    setTimeout(function () {
+      if (el.resultsNotice.textContent === msg) { el.resultsNotice.hidden = true; }
+    }, 2200);
+  };
+
+  var setNowPlayingInfo = function (item) {
+    el.npTitle.textContent = (item && item.title) ? item.title : '—';
+    el.npChannel.textContent = (item && item.channel) ? item.channel : '';
+  };
+
+  var refreshQueue = function () {
+    if (!window.KaraokeBackend || !KaraokeBackend.queueList) { return; }
+    var list = KaraokeBackend.queueList() || [];
+    var box = el.queueList;
+    box.innerHTML = '';
+    if (!list.length) {
+      el.queueEmpty.style.display = 'block';
+      return;
+    }
+    el.queueEmpty.style.display = 'none';
+    list.forEach(function (it, i) {
+      var row = document.createElement('div');
+      row.className = 'qitem';
+      row.setAttribute('role', 'listitem');
+      row.innerHTML = '<span class="qitem-idx">' + (i + 1) + '</span>' +
+                      '<span class="qitem-title">' + esc(it.title || 'Sem título') + '</span>';
+      box.appendChild(row);
+    });
+  };
+
+  /* =========================================================================
+     CONTROLES DO PLAYER (barra inferior)
+     ========================================================================= */
+  var showBar = function () {
+    el.npBar.classList.add('is-visible');
+    if (state.barTimer) { clearTimeout(state.barTimer); }
+    // some sozinha após 5s, a menos que a fila esteja aberta
+    state.barTimer = setTimeout(function () {
+      if (!state.queueOpen) { el.npBar.classList.remove('is-visible'); }
+    }, 5000);
+    ensureFocus();
+  };
+
+  var toggleQueuePanel = function () {
+    state.queueOpen = !state.queueOpen;
+    if (state.queueOpen) {
+      refreshQueue();
+      el.queuePanel.classList.add('is-open');
+    } else {
+      el.queuePanel.classList.remove('is-open');
+    }
+  };
+
+  var doToggle = function () {
+    if (window.KaraokeBackend && KaraokeBackend.toggle) { KaraokeBackend.toggle(); }
+    showBar();
+  };
+  var doNext = function () {
+    if (window.KaraokeBackend && KaraokeBackend.next) { KaraokeBackend.next(); }
+    showBar();
+  };
+  var doPrev = function () {
+    if (window.KaraokeBackend && KaraokeBackend.prev) { KaraokeBackend.prev(); }
+    showBar();
+  };
+
+  /* =========================================================================
+     TECLADO / CONTROLE REMOTO
+     ========================================================================= */
+  var isSearchTyping = function () {
+    return state.focus === el.searchBox &&
+           document.activeElement === el.searchInput;
+  };
+
+  var onKeyDown = function (ev) {
+    var code = ev.keyCode || ev.which;
+
+    // Teclas de mídia funcionam em qualquer tela
+    if (code === KEY.PLAYPAUSE || code === KEY.MEDIA_PAUSE) {
+      if (state.view === 'playing') { doToggle(); ev.preventDefault(); return; }
+    }
+    if (code === KEY.MEDIA_NEXT && state.view === 'playing') { doNext(); ev.preventDefault(); return; }
+    if (code === KEY.MEDIA_PREV && state.view === 'playing') { doPrev(); ev.preventDefault(); return; }
+
+    // BACK / ESC / BACKSPACE = voltar de tela
+    if (code === KEY.BACK || code === KEY.ESC || code === KEY.BACKSPACE) {
+      // se estou digitando na busca, backspace apaga texto (não voltar)
+      if (code === KEY.BACKSPACE && isSearchTyping()) { return; }
+      handleBack();
+      ev.preventDefault();
+      return;
+    }
+
+    // ENTER na busca = executar pesquisa
+    if (code === KEY.OK && isSearchTyping()) {
+      var q = (el.searchInput.value || '').replace(/^\s+|\s+$/g, '');
+      if (q) { runSearch(q, 'Resultados: ' + q); }
+      ev.preventDefault();
+      return;
+    }
+
+    // Se estou digitando, só as setas CIMA/BAIXO saem do campo; esquerda/direita andam no texto
+    if (isSearchTyping()) {
+      if (code === KEY.UP) { el.searchInput.blur(); moveFocus(0, -1); ev.preventDefault(); return; }
+      if (code === KEY.DOWN) { el.searchInput.blur(); moveFocus(0, 1); ev.preventDefault(); return; }
+      return; // deixa o input tratar letras/setas horizontais
+    }
+
+    // Navegação por setas
+    if (code === KEY.LEFT)  { moveFocus(-1, 0); ev.preventDefault(); return; }
+    if (code === KEY.RIGHT) { moveFocus(1, 0);  ev.preventDefault(); return; }
+    if (code === KEY.UP)    { moveFocus(0, -1); ev.preventDefault(); return; }
+    if (code === KEY.DOWN)  { moveFocus(0, 1);  ev.preventDefault(); return; }
+
+    // OK = ativar o foco
+    if (code === KEY.OK) {
+      activateFocus();
+      ev.preventDefault();
+      return;
+    }
+
+    // Tecla PLAY (►) em um card de resultado = adicionar à fila (atalho)
+    // usamos a tecla "f" (70) tambem como alternativa em teclado comum
+    if ((code === KEY.PLAYPAUSE || code === 70) && state.view === 'results' &&
+        state.focus && state.focus._kItem) {
+      queueAdd(state.focus._kItem);
+      ev.preventDefault();
+      return;
+    }
+  };
+
+  var activateFocus = function () {
+    if (!state.focus) { return; }
+    // na tela tocando, se foco está na barra, o próprio botão trata o click
+    if (state.focus.click) { state.focus.click(); }
+  };
+
+  var handleBack = function () {
+    if (state.view === 'results') {
+      showView('home');
+    } else if (state.view === 'playing') {
+      // sai do player de volta pra home (mantém tocando no fundo? aqui volta à navegação)
+      showView('home');
+    } else {
+      // na home, nada a fazer (o webOS trata saída do app)
+    }
+  };
+
+  /* =========================================================================
+     LIGAÇÃO COM O BACKEND (callbacks)
+     ========================================================================= */
+  var wireBackend = function () {
+    if (!window.KaraokeBackend || !KaraokeBackend.init) { return; }
+    KaraokeBackend.init({
+      onReady: function () {
+        buildHome();
+        showView('home');
+      },
+      onStateChange: function (st) {
+        // st esperado: algo como 'playing' | 'paused' | 'buffering'
+        if (st === 'paused') { el.npToggle.innerHTML = '&#9654;'; } // play
+        else if (st === 'playing') { el.npToggle.innerHTML = '&#9208;'; } // pause
+        if (st === 'playing' || st === 'paused') { showBar(); }
+      },
+      onEnded: function (nextItem) {
+        // backend avança a fila; atualiza info se vier o próximo item
+        if (nextItem) { setNowPlayingInfo(nextItem); }
+        refreshQueue();
+      },
+      onError: function (e) {
+        if (state.view === 'results') {
+          showNotice('Ocorreu um erro ao reproduzir. Tente outra música.');
+        }
+      }
+    });
+  };
+
+  /* =========================================================================
+     UTIL
+     ========================================================================= */
+  // escapa HTML p/ evitar quebra de layout com títulos vindos da busca
+  var esc = function (s) {
+    s = (s === null || s === undefined) ? '' : String(s);
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+  };
+
+  /* =========================================================================
+     INIT
+     ========================================================================= */
+  var init = function () {
+    // cache de elementos
+    el.app = $('app');
+    el.nowPlaying = $('now-playing');
+    el.searchBox = $('search-box');
+    el.searchInput = $('search-input');
+    el.genreRow = $('genre-row');
+    el.playlistRow = $('playlist-row');
+    el.resultsTitle = $('results-title');
+    el.resultsNotice = $('results-notice');
+    el.resultsGrid = $('results-grid');
+    el.resultsLoading = $('results-loading');
+    el.resultsBack = $('results-back');
+    el.queuePanel = $('queue-panel');
+    el.queueList = $('queue-list');
+    el.queueEmpty = $('queue-empty');
+    el.npBar = $('np-bar');
+    el.npTitle = $('np-title');
+    el.npChannel = $('np-channel');
+    el.npPrev = $('np-prev');
+    el.npToggle = $('np-toggle');
+    el.npNext = $('np-next');
+    el.npQueue = $('np-queue');
+    el.npSearch = $('np-search');
+
+    // cliques dos controles / botões
+    el.resultsBack.addEventListener('click', function () { showView('home'); });
+    el.npPrev.addEventListener('click', doPrev);
+    el.npToggle.addEventListener('click', doToggle);
+    el.npNext.addEventListener('click', doNext);
+    el.npQueue.addEventListener('click', toggleQueuePanel);
+    el.npSearch.addEventListener('click', function () {
+      showView('home');
+      setFocus(el.searchBox);
+    });
+
+    // qualquer movimento/clique na tela tocando reexibe a barra
+    el.nowPlaying.addEventListener('mousemove', showBar);
+
+    // teclado global
+    document.addEventListener('keydown', onKeyDown, true);
+
+    // monta a home já com o que der (mesmo antes do onReady), p/ não ficar vazio
+    buildHome();
+    showView('home');
+    setFocus(el.searchBox);
+
+    // conecta o backend (ele chama onReady quando pronto)
+    wireBackend();
+  };
+
+  // dispara no load
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    setTimeout(init, 0);
+  } else {
+    document.addEventListener('DOMContentLoaded', init);
+  }
+})();
+
+</script>
+</body>
+</html>
